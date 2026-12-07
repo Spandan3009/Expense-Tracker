@@ -2,6 +2,8 @@
 
 A browser-based expense tracker built with vanilla JavaScript, HTML, and CSS. Expenses, monthly income, and theme preferences are stored in the browser.
 
+Live app: https://spandan3009.github.io/Expense-Tracker/
+
 ## Run locally
 
 ```sh
