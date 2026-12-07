@@ -36,6 +36,7 @@ const ICONS = {
   arrowUp: '<path d="M12 19V5M6 11l6-6 6 6"/>',
   more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M5.5 7l1 14h11l1-14M9 7V4h6v3"/>',
+  edit: '<path d="m15 5 4 4"/><path d="M4 20l4.2-.8L19 8.4a2.1 2.1 0 0 0-3-3L5.2 16.2 4 20z"/>',
 };
 
 let initialStorageError = "";
@@ -48,6 +49,8 @@ const state = {
   search: "",
   category: "All categories",
   modal: "",
+  editingExpenseId: "",
+  formValues: null,
   formError: "",
   incomeFormError: "",
   exportError: "",
@@ -189,35 +192,43 @@ function renderAlert(total, income, remaining) {
 
 function renderModal() {
   if (state.modal === "expense") {
+    const editing = Boolean(state.editingExpenseId);
+    const values = state.formValues || {
+      title: "",
+      amount: "",
+      category: CATEGORIES[0],
+      date: dateToInput(new Date()),
+      note: "",
+    };
     return `
       <div class="modal-backdrop" data-action="backdrop-close">
         <section class="expense-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
           <div class="modal-header">
-            <div><span class="modal-kicker">NEW TRANSACTION</span><h2 id="modal-title">Add an expense</h2><p>Keep track of where your money goes.</p></div>
+            <div><span class="modal-kicker">${editing ? "EDIT TRANSACTION" : "NEW TRANSACTION"}</span><h2 id="modal-title">${editing ? "Edit expense" : "Add an expense"}</h2><p>${editing ? "Update the details for this expense." : "Keep track of where your money goes."}</p></div>
             <button class="icon-button modal-close" data-action="close-modal" aria-label="Close">${icon("close")}</button>
           </div>
           <form data-form="expense">
             <label class="form-label">What did you spend on?
-              <input name="title" autofocus placeholder="e.g. Lunch with friends" maxlength="70" required>
+              <input name="title" autofocus value="${escapeHtml(values.title)}" placeholder="e.g. Lunch with friends" maxlength="70" required>
             </label>
             <div class="form-row">
               <label class="form-label">Amount
-                <span class="amount-input"><span>₹</span><input name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required></span>
+                <span class="amount-input"><span>₹</span><input name="amount" type="number" min="0.01" step="0.01" value="${escapeHtml(values.amount)}" placeholder="0.00" required></span>
               </label>
               <label class="form-label">Date
-                <input name="date" type="date" max="${dateToInput(new Date())}" value="${dateToInput(new Date())}" required>
+                <input name="date" type="date" max="${dateToInput(new Date())}" value="${escapeHtml(values.date)}" required>
               </label>
             </div>
             <label class="form-label">Category
-              <select name="category">${CATEGORIES.map((category) => `<option>${escapeHtml(category)}</option>`).join("")}</select>
+              <select name="category">${CATEGORIES.map((category) => `<option${values.category === category ? " selected" : ""}>${escapeHtml(category)}</option>`).join("")}</select>
             </label>
             <label class="form-label">Note <span class="optional-label">OPTIONAL</span>
-              <input name="note" placeholder="Add a little detail" maxlength="100">
+              <input name="note" value="${escapeHtml(values.note)}" placeholder="Add a little detail" maxlength="100">
             </label>
             ${state.formError ? `<p class="form-error" role="alert">${escapeHtml(state.formError)}</p>` : ""}
             <div class="modal-actions">
               <button type="button" class="secondary-button" data-action="close-modal">Cancel</button>
-              <button type="submit" class="primary-button">${icon("plus", 17)} Save expense</button>
+              <button type="submit" class="primary-button">${icon(editing ? "edit" : "plus", 17)} ${editing ? "Save changes" : "Save expense"}</button>
             </div>
           </form>
         </section>
@@ -407,7 +418,10 @@ function renderApp() {
                       <td><span class="category-tag"><i style="background-color:${CATEGORY_COLORS[expense.category] || CATEGORY_COLORS.Other}"></i>${escapeHtml(expense.category)}</span></td>
                       <td class="date-cell">${escapeHtml(readableDate(expense.date))}</td>
                       <td class="amount-cell">− ${money(Number(expense.amount))}</td>
-                      <td><button class="icon-button delete-button" data-action="delete-expense" data-id="${escapeHtml(expense.id)}" aria-label="Delete ${escapeHtml(expense.title)}">${icon("trash", 17)}</button></td>
+                      <td class="row-actions">
+                        <button class="icon-button edit-button" data-action="edit-expense" data-id="${escapeHtml(expense.id)}" aria-label="Edit ${escapeHtml(expense.title)}">${icon("edit", 17)}</button>
+                        <button class="icon-button delete-button" data-action="delete-expense" data-id="${escapeHtml(expense.id)}" aria-label="Delete ${escapeHtml(expense.title)}">${icon("trash", 17)}</button>
+                      </td>
                     </tr>`).join("")}
                   </tbody>
                 </table>
@@ -549,6 +563,23 @@ document.addEventListener("click", async (event) => {
   if (action === "next-month") setMonth(1);
   if (action === "add-expense") {
     state.formError = "";
+    state.editingExpenseId = "";
+    state.formValues = null;
+    state.modal = "expense";
+    renderApp();
+  }
+  if (action === "edit-expense") {
+    const expense = state.expenses.find((item) => item.id === actionElement.dataset.id);
+    if (!expense) return;
+    state.formError = "";
+    state.editingExpenseId = expense.id;
+    state.formValues = {
+      title: expense.title,
+      amount: expense.amount,
+      category: expense.category,
+      date: expense.date,
+      note: expense.note || "",
+    };
     state.modal = "expense";
     renderApp();
   }
@@ -559,6 +590,10 @@ document.addEventListener("click", async (event) => {
   }
   if (action === "close-modal" || action === "backdrop-close") {
     state.modal = "";
+    state.editingExpenseId = "";
+    state.formValues = null;
+    state.formError = "";
+    state.incomeFormError = "";
     renderApp();
   }
   if (action === "delete-expense") {
@@ -604,27 +639,50 @@ document.addEventListener("submit", (event) => {
   const formData = new FormData(event.target);
 
   if (formType === "expense") {
+    state.formError = "";
     const title = String(formData.get("title") || "").trim();
     const amount = Number(formData.get("amount"));
     const date = String(formData.get("date") || "");
+    const values = {
+      title,
+      amount: formData.get("amount") || "",
+      category: String(formData.get("category") || CATEGORIES[0]),
+      date,
+      note: String(formData.get("note") || "").trim(),
+    };
+    state.formValues = values;
     if (!title) state.formError = "Add a name for this expense.";
     else if (!Number.isFinite(amount) || amount <= 0) state.formError = "Enter an amount greater than zero.";
     else if (!date) state.formError = "Choose a date for this expense.";
     else if (date > dateToInput(new Date())) state.formError = "Expenses can be dated today or earlier.";
     else {
-      const expense = {
-        id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`,
-        title,
-        amount,
-        category: String(formData.get("category") || CATEGORIES[0]),
-        date,
-        note: String(formData.get("note") || "").trim(),
-        createdAt: new Date().toISOString(),
-      };
-      saveExpenses([expense, ...state.expenses]);
-      state.month = date.slice(0, 7);
-      state.formError = "";
-      state.modal = "";
+      if (state.editingExpenseId) {
+        const existingExpense = state.expenses.find((expense) => expense.id === state.editingExpenseId);
+        if (!existingExpense) {
+          state.formError = "This expense could not be found. Close the form and refresh your transactions.";
+        } else {
+          saveExpenses(state.expenses.map((expense) => (
+            expense.id === state.editingExpenseId
+              ? { ...expense, ...values, amount }
+              : expense
+          )));
+        }
+      } else {
+        const expense = {
+          id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+          ...values,
+          amount,
+          createdAt: new Date().toISOString(),
+        };
+        saveExpenses([expense, ...state.expenses]);
+      }
+
+      if (!state.formError) {
+        state.month = date.slice(0, 7);
+        state.editingExpenseId = "";
+        state.formValues = null;
+        state.modal = "";
+      }
     }
   }
 

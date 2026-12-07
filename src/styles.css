@@ -168,7 +168,7 @@ h1 span { color: #8d9992; font-weight: 500; }
 .transaction-table tbody tr:last-child td { border-bottom: 0; }
 .transaction-table th:first-child, .transaction-table td:first-child { padding-left: 2px; }
 .transaction-table th:nth-child(4), .transaction-table td:nth-child(4) { text-align: right; }
-.transaction-table th:last-child, .transaction-table td:last-child { width: 30px; text-align: right; }
+.transaction-table th:last-child, .transaction-table td:last-child { width: 72px; text-align: right; }
 .expense-name-cell { display: flex; align-items: center; gap: 9px; }
 .expense-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; font-size: 13px; }
 .expense-title-wrap { display: grid; gap: 3px; }
@@ -178,8 +178,14 @@ h1 span { color: #8d9992; font-weight: 500; }
 .category-tag i { width: 5px; height: 5px; border-radius: 50%; }
 .date-cell { color: #8f98a1 !important; }
 .amount-cell { color: #424c55 !important; font-weight: 600; }
-.delete-button { opacity: 0; color: #bd6c69; }
-.transaction-table tr:hover .delete-button, .delete-button:focus-visible { opacity: 1; }
+.edit-button, .delete-button { opacity: 0; }
+.edit-button { color: #548d75; }
+.delete-button { color: #bd6c69; }
+.transaction-table tr:hover .edit-button, .transaction-table tr:hover .delete-button,
+.edit-button:focus-visible, .delete-button:focus-visible { opacity: 1; }
+@media (hover: none) {
+  .edit-button, .delete-button { opacity: 1; }
+}
 .table-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px solid #f0f1f2; color: #a0a7ae; font-size: 8px; }
 .footer-dot { margin: 0 4px; color: #d3d7da; }
 .empty-state { min-height: 210px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
